@@ -167,3 +167,14 @@ initd-uninstall: ## Stop and remove the init.d script (sudo)
 	sudo rm -f $(INITD_FILE)
 	sudo systemctl daemon-reload 2>/dev/null || true
 	@echo "Removed. Data, models and the password are untouched."
+
+# speakr-sync client in cli/ (its own Makefile does the work; see cli/README.md)
+.PHONY: cli-install cli-test cli-build cli-download
+cli-install: ## Create cli/.venv and install speakr-sync with uv
+	$(MAKE) -C cli install
+cli-test: ## Run the speakr-sync tests
+	$(MAKE) -C cli test
+cli-build: ## Build the speakr-sync wheel and source package into cli/dist
+	$(MAKE) -C cli build
+cli-download: ## Download transcripts: JOB=job-folder and/or DOWNLOAD_ARGS="--folder-id 3" (CONFIG=file optional)
+	$(MAKE) -C cli download JOB="$(JOB)" DOWNLOAD_ARGS="$(DOWNLOAD_ARGS)" CONFIG="$(CONFIG)"

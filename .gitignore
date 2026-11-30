@@ -12,5 +12,6 @@ caddy/certs/
 cli/.venv/
 cli/*.egg-info/
 cli/build/
+cli/dist/
 __pycache__/
 .pytest_cache/
