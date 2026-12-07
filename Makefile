@@ -32,7 +32,7 @@ password: setup ## Set the login for Authelia: username (default admin) and a ge
 	h=$$(docker run --rm $(AUTHELIA_IMAGE) authelia crypto hash generate argon2 --password "$$p" | sed -n 's/^Digest: //p') || exit 1; \
 	test -n "$$h" || { echo "Could not hash the password"; exit 1; }; \
 	existed=$$(test -f authelia/users_database.yml && echo 1); cp -p authelia/users_database.yml authelia/users_database.yml.bak 2>/dev/null; \
-	python3 scripts/set_authelia_user.py authelia/users_database.yml "$$u" "$$u" "$$h" --admin || { echo "Could not write the login file. Nothing was changed."; exit 1; }; \
+	python3 scripts/set_authelia_user.py authelia/users_database.yml "$$u" "$$u" "$$h" --admin || { rm -f authelia/users_database.yml.bak; echo "Could not write the login file. Nothing was changed."; exit 1; }; \
 	rm -f caddy/auth.caddy .caddy-credentials; sed -i '/^CADDY_USER=/d;/^CADDY_PASSWORD=/d' .env; \
 	docker run --rm -v speakr-caddy-etc:/etc/caddy --entrypoint sh $(CADDY_IMAGE) -c 'rm -f /etc/caddy/auth.caddy' >/dev/null 2>&1 || true; \
 	$(MAKE) --no-print-directory authelia-sync || { if [ -n "$$existed" ]; then mv authelia/users_database.yml.bak authelia/users_database.yml; else rm -f authelia/users_database.yml; fi; echo "Could not copy the login into Authelia. The old login is still active; run make password again."; exit 1; }; \
