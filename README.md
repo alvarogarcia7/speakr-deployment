@@ -18,7 +18,7 @@ Needs Docker with the Compose v2 plugin (`docker compose version`). Without it, 
 ## Settings worth knowing (`.env`)
 
 - `WHISPER_MODEL`: model loaded at start, default `small`. On CPU, `small` or `medium` is practical; `large-v3` is slow without a GPU. `WHISPER_ALLOWED_MODELS` limits which ones Speakr may pick per upload.
-- Speaker detection: needs a free Hugging Face token in `HF_TOKEN` and accepting the terms of `pyannote/speaker-diarization-community-1` on Hugging Face. Then set `ASR_DIARIZE=true`.
+- Speaker detection: see [Speaker detection](#speaker-detection) below.
 - GPU: uncomment `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` and set `WHISPERX_DEVICE=cuda`, `WHISPERX_COMPUTE_TYPE=float16`, `WHISPERX_BATCH_SIZE=16`.
 - Summaries, titles and chat need a text model (`TEXT_MODEL_*`). Leave them empty to only transcribe and edit; point them at a local Ollama to keep everything on the server.
 - `SPEAKR_VERSION=lite` keeps the image small; `latest` adds semantic search.
@@ -52,6 +52,16 @@ Caddy serves HTTPS on `HTTPS_PORT` (default 8446) with a certificate from a loca
 - The Authelia login needs `SITE_ADDRESS` to contain a dot, such as `speakr.localhost` or a real name on your network (Authelia does not accept `localhost` or a bare name as a cookie domain). It is also the name the certificate is made for, so change it with `FORCE=1 make certs`.
 
 For a public domain with a trusted certificate (Let's Encrypt), this setup is not enough: remove `auto_https off` and the `tls` line from `caddy/Caddyfile`, use the domain as `SITE_ADDRESS`, and point its DNS at the server with ports 80 and 443 open.
+
+## Speaker detection
+
+Without it (`ASR_DIARIZE=false`), the ASR logs show `diarize=false` and speakers are not separated.
+
+1. Create a free account on huggingface.co and a read token (Settings > Access Tokens).
+2. Open `pyannote/speaker-diarization-community-1` on huggingface.co while logged in and accept its terms.
+3. In `.env`, set `HF_TOKEN` to the token and `ASR_DIARIZE=true`.
+4. Run `make restart`, then `make check-diarization`. It reads `.env` only: it fails if `ASR_DIARIZE` is not `true` or `HF_TOKEN` is empty, and never prints the token. It does not check that the token is valid or that the model terms were accepted: an invalid token or unaccepted terms show in the ASR container's logs (`docker logs speakr-whisperx`) after the restart.
+5. Transcribe a recording with two speakers and check that they are separated. Then name each speaker in Speakr. A name that is not suggested in another recording is not a setup error by itself: voice matching depends on the audio.
 
 ## Login (Authelia)
 

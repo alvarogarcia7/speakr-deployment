@@ -4,7 +4,7 @@ AUTHELIA_IMAGE := authelia/authelia:4.38
 PASS_LENGTH := 24
 WAIT ?= 1
 
-.PHONY: help init setup certs password pass caddy-sync authelia-sync build start stop restart logs status admin-password clean
+.PHONY: help init setup certs password pass caddy-sync authelia-sync build start stop restart logs status admin-password check-diarization clean
 
 help: ## List the available goals
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -65,6 +65,14 @@ authelia-sync: setup ## Copy the Authelia config, login and secrets into the spe
 
 build: setup ## Pull the images
 	$(COMPOSE) pull
+
+check-diarization: ## Check .env is set up for speaker detection (HF_TOKEN set and ASR_DIARIZE=true); reads only .env
+	@test -f .env || { echo "No .env: run make init first"; exit 1; }
+	@get() { grep -E "^(export )?$$1=" .env | tail -n1 | sed -e 's/^export //' -e 's/^[^=]*=//' -e 's/\r$$//' -e 's/[[:space:]]*#.*$$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$$//' -e 's/^"\(.*\)"$$/\1/' -e "s/^'\(.*\)'$$/\1/"; }; \
+	d=$$(get ASR_DIARIZE); t=$$(get HF_TOKEN); \
+	if [ "$$d" != "true" ]; then echo "ASR_DIARIZE in .env must be true, then make restart (it is not true now)"; exit 1; fi; \
+	if [ -z "$$t" ]; then echo "HF_TOKEN is empty in .env: put your Hugging Face token there, then make restart"; exit 1; fi; \
+	echo "ok: .env has ASR_DIARIZE=true and HF_TOKEN set. This does not check that the token is valid or the model terms are accepted (the ASR container logs show that after make restart)."
 
 start: setup ## Start Speakr, WhisperX and Caddy in the background
 	@grep -qE '^SITE_ADDRESS=[A-Za-z0-9][A-Za-z0-9.-]*$$' .env || { echo "SITE_ADDRESS in .env must be a host name such as speakr.localhost (old values like :80 are rejected by Caddy)."; echo "Set SITE_ADDRESS=speakr.localhost (or your own name with a dot), PUBLIC_URL=https://speakr.localhost:8446 and SESSION_COOKIE_SECURE=true in .env, then run make start."; exit 1; }
