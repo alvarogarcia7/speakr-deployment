@@ -10,3 +10,6 @@ caddy/config/
 data/
 models/
 caddy/certs/
+
+# Python bytecode
+__pycache__/

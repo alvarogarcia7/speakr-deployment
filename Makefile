@@ -4,7 +4,7 @@ AUTHELIA_IMAGE := authelia/authelia:4.38
 PASS_LENGTH := 24
 WAIT ?= 1
 
-.PHONY: help init setup certs password pass caddy-sync authelia-sync build start stop restart logs status admin-password check-diarization clean
+.PHONY: help init setup certs password pass user caddy-sync authelia-sync build start stop restart logs status admin-password check-diarization clean
 
 help: ## List the available goals
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -31,15 +31,35 @@ password: setup ## Set the login for Authelia: username (default admin) and a ge
 	p=$$(python3 scripts/gen_password.py $(PASS_LENGTH)) || exit 1; \
 	h=$$(docker run --rm $(AUTHELIA_IMAGE) authelia crypto hash generate argon2 --password "$$p" | sed -n 's/^Digest: //p') || exit 1; \
 	test -n "$$h" || { echo "Could not hash the password"; exit 1; }; \
-	printf 'users:\n  %s:\n    displayname: "%s"\n    password: "%s"\n    groups:\n      - admin\n' "$$u" "$$u" "$$h" > authelia/users_database.yml; chmod 600 authelia/users_database.yml; \
+	existed=$$(test -f authelia/users_database.yml && echo 1); cp -p authelia/users_database.yml authelia/users_database.yml.bak 2>/dev/null; \
+	python3 scripts/set_authelia_user.py authelia/users_database.yml "$$u" "$$u" "$$h" --admin || { rm -f authelia/users_database.yml.bak; echo "Could not write the login file. Nothing was changed."; exit 1; }; \
 	rm -f caddy/auth.caddy .caddy-credentials; sed -i '/^CADDY_USER=/d;/^CADDY_PASSWORD=/d' .env; \
 	docker run --rm -v speakr-caddy-etc:/etc/caddy --entrypoint sh $(CADDY_IMAGE) -c 'rm -f /etc/caddy/auth.caddy' >/dev/null 2>&1 || true; \
-	$(MAKE) --no-print-directory authelia-sync || { rm -f authelia/users_database.yml; echo "Could not copy the login into Authelia. The old login is still active; run make password again."; exit 1; }; \
+	$(MAKE) --no-print-directory authelia-sync || { if [ -n "$$existed" ]; then mv authelia/users_database.yml.bak authelia/users_database.yml; else rm -f authelia/users_database.yml; fi; echo "Could not copy the login into Authelia. The old login is still active; run make password again."; exit 1; }; \
+	rm -f authelia/users_database.yml.bak; \
 	$(COMPOSE) restart authelia >/dev/null 2>&1 || true; \
 	echo ""; echo "Login (Authelia, asked before Speakr). The password is shown only now and is not stored:"; \
 	echo "  Username: $$u"; echo "  Password: $$p"; echo ""
 
 pass: password ## Alias of make password
+
+user: setup ## Add or update the everyday Authelia login from USER_EMAIL and USER_PASSWORD in .env (other logins are kept)
+	@d=$$(grep -E '^SITE_ADDRESS=' .env | cut -d= -f2-); echo "$$d" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$$|^[0-9.]+$$' || { echo "SITE_ADDRESS in .env must contain a dot (for example speakr.example.lan) or be an IP address, not '$$d'. Nothing was changed."; exit 1; }; \
+	envval() { grep -E "^$$1=" .env | tail -n1 | cut -d= -f2- | sed -e 's/\r$$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$$//' -e 's/^"\(.*\)"$$/\1/' -e "s/^'\(.*\)'$$/\1/"; }; \
+	e=$$(envval USER_EMAIL); pw=$$(envval USER_PASSWORD); \
+	echo "$$e" | grep -Eq '^[^@[:space:]]+@[^@[:space:]]+$$' || { echo "USER_EMAIL in .env must be an email address, not '$$e'. Nothing was changed."; exit 1; }; \
+	u=$${e%%@*}; \
+	echo "$$u" | grep -Eq '^[A-Za-z0-9_.-]+$$' || { echo "The part of USER_EMAIL before @ may only contain letters, digits, _ . and -. Nothing was changed."; exit 1; }; \
+	test -n "$$pw" -a "$$pw" != "change-me" || { echo "Set USER_PASSWORD in .env first (not the placeholder). Nothing was changed."; exit 1; }; \
+	existed=$$(test -f authelia/users_database.yml && echo 1); cp -p authelia/users_database.yml authelia/users_database.yml.bak 2>/dev/null; \
+	h=$$(docker run --rm $(AUTHELIA_IMAGE) authelia crypto hash generate argon2 --password "$$pw" | sed -n 's/^Digest: //p') || { rm -f authelia/users_database.yml.bak; exit 1; }; \
+	test -n "$$h" || { rm -f authelia/users_database.yml.bak; echo "Could not hash the password"; exit 1; }; \
+	python3 scripts/set_authelia_user.py authelia/users_database.yml "$$u" "$$u" "$$h" || { rm -f authelia/users_database.yml.bak; exit 1; }; \
+	$(MAKE) --no-print-directory authelia-sync || { if [ -n "$$existed" ]; then mv authelia/users_database.yml.bak authelia/users_database.yml; else rm -f authelia/users_database.yml; fi; echo "Could not copy the login into Authelia. Nothing was changed for the existing logins."; exit 1; }; \
+	rm -f authelia/users_database.yml.bak; \
+	$(COMPOSE) restart authelia >/dev/null 2>&1 || true; \
+	echo "Authelia login '$$u' is set (password: USER_PASSWORD in .env). Create the same account in Speakr: see README, Accounts."
+
 
 caddy-sync: setup ## Copy Caddyfile, login and certificate into the Caddy config volume
 	@test -f caddy/Caddyfile -a -f caddy/certs/server.crt -a -f caddy/certs/server.key || { echo "Missing Caddy files: run 'make certs' first"; exit 1; }

@@ -63,6 +63,18 @@ Without it (`ASR_DIARIZE=false`), the ASR logs show `diarize=false` and speakers
 4. Run `make restart`, then `make check-diarization`. It reads `.env` only: it fails if `ASR_DIARIZE` is not `true` or `HF_TOKEN` is empty, and never prints the token. It does not check that the token is valid or that the model terms were accepted: an invalid token or unaccepted terms show in the ASR container's logs (`docker logs speakr-whisperx`) after the restart.
 5. Transcribe a recording with two speakers and check that they are separated. Then name each speaker in Speakr. A name that is not suggested in another recording is not a setup error by itself: voice matching depends on the audio.
 
+## Accounts
+
+Two accounts, so administration and daily use are separate:
+
+- **Admin:** the `ADMIN_*` values in `.env`, created on the first start. Use it only to manage Speakr (users, settings).
+- **Everyday user:** `USER_EMAIL` and `USER_PASSWORD` in `.env`. Set them, then:
+  1. `make user` makes the Authelia login (username = the part of the email before `@`). Other Authelia logins are kept.
+  2. Log in to Speakr as the admin, open the admin panel, and create a user with `USER_EMAIL` and `USER_PASSWORD`. Leave it without admin rights. Speakr has no API for this step, so it is manual.
+  3. Use the everyday login for daily work, and use its API token for `speakr-sync`.
+
+`make password` changes only the admin's Authelia login now; other logins are kept. `.env` keeps the passwords in plain text on the server.
+
 ## Login (Authelia)
 
 Authelia asks for the username and password before Speakr. The login page is `PUBLIC_URL/authelia/`. After logging in, the session lasts until it expires (12 hours, or 1 hour without activity). To change the login, run `make password`.
