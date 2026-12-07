@@ -45,7 +45,8 @@ pass: password ## Alias of make password
 
 user: setup ## Add or update the everyday Authelia login from USER_EMAIL and USER_PASSWORD in .env (other logins are kept)
 	@d=$$(grep -E '^SITE_ADDRESS=' .env | cut -d= -f2-); echo "$$d" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$$|^[0-9.]+$$' || { echo "SITE_ADDRESS in .env must contain a dot (for example speakr.example.lan) or be an IP address, not '$$d'. Nothing was changed."; exit 1; }; \
-	e=$$(grep -E '^USER_EMAIL=' .env | tail -n1 | cut -d= -f2-); pw=$$(grep -E '^USER_PASSWORD=' .env | tail -n1 | cut -d= -f2-); \
+	envval() { grep -E "^$$1=" .env | tail -n1 | cut -d= -f2- | sed -e 's/\r$$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$$//' -e 's/^"\(.*\)"$$/\1/' -e "s/^'\(.*\)'$$/\1/"; }; \
+	e=$$(envval USER_EMAIL); pw=$$(envval USER_PASSWORD); \
 	echo "$$e" | grep -Eq '^[^@[:space:]]+@[^@[:space:]]+$$' || { echo "USER_EMAIL in .env must be an email address, not '$$e'. Nothing was changed."; exit 1; }; \
 	u=$${e%%@*}; \
 	echo "$$u" | grep -Eq '^[A-Za-z0-9_.-]+$$' || { echo "The part of USER_EMAIL before @ may only contain letters, digits, _ . and -. Nothing was changed."; exit 1; }; \

@@ -52,6 +52,27 @@ class UpsertTest(unittest.TestCase):
             sau.upsert("something else\n", "x", "x", HASH_A, False)
 
 
+class SafetyTest(unittest.TestCase):
+    def test_cannot_replace_the_admin_with_a_normal_user(self):
+        first = sau.upsert("", "admin", "admin", HASH_A, admin=True)
+        with self.assertRaises(ValueError):
+            sau.upsert(first, "admin", "admin", HASH_B, admin=False)
+
+    def test_name_match_is_exact_not_a_prefix(self):
+        text = sau.upsert(sau.upsert("", "ann", "ann", HASH_A, False), "ann.b", "ann.b", HASH_B, False)
+        out = sau.upsert(text, "ann", "ann", HASH_B, False)
+        self.assertIn("  ann.b:\n", out)
+        self.assertEqual(out.count("  ann:"), 1)
+        self.assertNotIn(HASH_A, out)  # ann's old hash is gone
+        self.assertEqual(out.count(HASH_B), 2)  # ann and ann.b both have HASH_B now
+
+    def test_file_with_a_leading_comment_is_reported_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "users_database.yml"
+            path.write_text("# managed by make\nusers:\n", encoding="utf-8")
+            self.assertEqual(sau.main(["x", str(path), "alvaro", "alvaro", HASH_B]), 1)
+
+
 class MainTest(unittest.TestCase):
     def test_writes_file_with_private_permissions(self):
         with tempfile.TemporaryDirectory() as tmp:

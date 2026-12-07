@@ -44,19 +44,25 @@ def upsert(text: str, name: str, displayname: str, password_hash: str, admin: bo
 
     kept: list[str] = []
     skipping = False
+    replaced_admin = False
     for line in lines:
         match = USER_LINE.match(line)
         if match:
             skipping = match.group(1) == name
             if skipping:
+                replaced_admin = False
                 continue
         elif skipping and (line.startswith("    ") or line.strip() == ""):
+            if line.strip() == "- admin":
+                replaced_admin = True
             continue  # the other lines of the user being replaced
         elif skipping:
             skipping = False
         if not skipping:
             kept.append(line)
 
+    if replaced_admin and not admin:
+        raise ValueError(f"'{name}' is the admin login: choose another USER_EMAIL")
     while kept and kept[-1].strip() == "":
         kept.pop()
     kept += user_block(name, displayname, password_hash, admin)
@@ -74,7 +80,11 @@ def main(argv: list[str]) -> int:
         print("username may only contain letters, digits, _ . and -", file=sys.stderr)
         return 1
     current = path.read_text(encoding="utf-8") if path.exists() else ""
-    updated = upsert(current, name, displayname, password_hash, admin)
+    try:
+        updated = upsert(current, name, displayname, password_hash, admin)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(updated, encoding="utf-8")
     tmp.chmod(0o600)
