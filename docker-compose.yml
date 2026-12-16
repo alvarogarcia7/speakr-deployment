@@ -13,8 +13,8 @@ services:
     build:
       context: ./speakr-patches
       args:
-        - SPEAKR_VERSION=${SPEAKR_VERSION:-lite}
-    image: speakr-patched:${SPEAKR_VERSION:-lite}
+        - SPEAKR_VERSION=${SPEAKR_VERSION:-0.12.3-lite}
+    image: speakr-patched:${SPEAKR_VERSION:-0.12.3-lite}
     container_name: speakr
     restart: unless-stopped
     env_file:

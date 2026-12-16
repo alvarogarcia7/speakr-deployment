@@ -21,7 +21,7 @@ Needs Docker with the Compose v2 plugin (`docker compose version`). Without it, 
 - Speaker detection: see [Speaker detection](#speaker-detection) below.
 - GPU: uncomment `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` and set `WHISPERX_DEVICE=cuda`, `WHISPERX_COMPUTE_TYPE=float16`, `WHISPERX_BATCH_SIZE=16`.
 - Summaries, titles and chat need a text model (`TEXT_MODEL_*`). Leave them empty to only transcribe and edit; point them at a local Ollama to keep everything on the server.
-- `SPEAKR_VERSION=lite` keeps the image small; `latest` adds semantic search.
+- `SPEAKR_VERSION=0.12.3-lite` (default) pins Speakr v0.12.3 with the small image; `0.12.3` adds semantic search. A tag like `lite` or `latest` moves when Speakr publishes a new release.
 
 ## Where things are
 
@@ -96,4 +96,4 @@ python3 scripts/spoken_punctuation.py < transcript.txt > punctuated.txt
 
 ## Chars/s in the ASR editor
 
-The "Edit ASR Transcription" table has a Chars/s column: the sentence's character count divided by its duration. Normal speech is about 10 to 20. Red means above 25 (too fast: wrong timing or merged text), amber means below 5 (too slow: text padded over silence or a missing word). The column updates as you edit. It is defined in `speakr-patches/templates/modals/asr-editor-modal.html`, which the `app` image builds on top of Speakr's own image.
+Each row of the "Edit ASR Transcription" editor has a Chars/s badge: the sentence's character count divided by its duration. Normal speech is about 10 to 20. Red means above 25 (too fast: wrong timing or merged text), amber means below 5 (too slow: text padded over silence or a missing word). The column updates as you edit. It is defined in `speakr-patches/templates/components/asr-editor-pane.html`, a copy of Speakr v0.12.3's transcript pane with the badge added to each row. The `app` image builds on top of Speakr's own image. When upgrading Speakr, copy the new upstream file and add the badge again.
